@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -45 900 1080" width="900" height="1080">
   <!-- dark outer keyline so it reads on light shirts -->
   <g transform="rotate(32 450 540) translate(0 -120)" fill="#1C1633" stroke="#1C1633" stroke-width="34" stroke-linejoin="round">
     <path d="M412,250 L488,250 L488,1040 L450,1130 L412,1040 Z"/>

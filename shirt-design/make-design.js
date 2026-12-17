@@ -63,7 +63,7 @@ const spark = (x, y, r) =>
   `<path d="M${x},${y - r} Q${x + r * .18},${y - r * .18} ${x + r},${y} Q${x + r * .18},${y + r * .18} ${x},${y + r} Q${x - r * .18},${y + r * .18} ${x - r},${y} Q${x - r * .18},${y - r * .18} ${x},${y - r} Z" fill="${C.gold}"/>`;
 
 function svg({ outline = true } = {}) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -45 900 1080" width="900" height="1080">
   ${outline ? `<!-- dark outer keyline so it reads on light shirts -->
   <g transform="rotate(32 450 540) translate(0 -120)" fill="${C.ink}" stroke="${C.ink}" stroke-width="34" stroke-linejoin="round">
     <path d="M412,250 L488,250 L488,1040 L450,1130 L412,1040 Z"/>
