@@ -4,7 +4,7 @@ from art import *
 WORD=(sys.argv[1] if len(sys.argv)>1 else 'WUBZ').upper()
 # Colorado flag colours only: blue, white, red, gold + navy linework
 INK,BLUE,WHITE,RED,GOLD='#07123a','#0b3d9c','#ffffff','#c8102e','#ffd100'
-sheet=box(-hw,-hh,hw,hh); corner=box(hw-T,hh-T,hw,hh)
+sheet=box(-hw,-hh,hw,hh)
 q=lambda x:np.abs(x/1750)**2.3
 top=lambda x:-2150+430*q(x)
 b1 =lambda x:-1175+110*q(x)
@@ -28,9 +28,9 @@ r4=row(WORD,[1.25,1,1,1] if WORD[0]=='W' else [1]*4,b3,bot,1780,1590,.018,20)
 def mass(g,d=150,e=-105):
     g=U(g).buffer(d,32).buffer(e,32); return U([Polygon(p.exterior) for p in getattr(g,'geoms',[g])])
 M1,M2,M4=mass(r1),mass(r2+[Cee,disc],50,-5),mass(r3+r4)
-P=perfs(-hw,-hh,8,9); edge=P&(sheet.boundary.buffer(30)|corner.boundary.buffer(30))
+P=perfs(-hw,-hh,8,9); edge=P&sheet.boundary.buffer(30)
 holes=(P-(M1|M2|M4).buffer(40))|edge
-holes=U([h for h in holes.geoms if h.area>700]); paper=(sheet-corner)-holes
+holes=U([h for h in holes.geoms if h.area>700]); paper=sheet-holes
 L=[]
 def add(g,col,clip=paper): L.append((g&clip,col))
 def echo(m,cols,ws,n,clip,k=.16):
@@ -101,11 +101,5 @@ def lens(w,h):
 E2=lens(322,205); add(E2.buffer(20),INK); add(E2,WHITE)
 for r,col in((200,INK),(184,BLUE),(150,WHITE),(134,INK)): add(c(r)&E2,col)
 add(peace(cx,cy,118,21),GOLD)
-# torn speaker tab
-m=T/2; tab=box(0,0,T,T)-perfs(0,0,1,1); d=lambda r:Point(m,m).buffer(r,96)
-parts=[(tab,RED)]+[(d(r),k) for r,k in((226,INK),(208,WHITE),(190,INK),(168,BLUE),(146,WHITE),(134,BLUE),(114,INK),(84,GOLD))]
-parts+=[(Point(m+x,m+y).buffer(17),INK) for x in(-196,196) for y in(-196,196)]
-parts.append((A.scale(A.translate(G['H'],m-50,m-50),.85,.85,origin=(m,m)),RED))
-for g,k in parts: add(A.translate(A.rotate(g,17,origin=(m,m)),hw-T+45,hh-T+185),k,box(-3000,-3000,3000,3000))
 body=''.join(f'<path fill="{k}" fill-rule="evenodd" d="{path(g.simplify(.6))}"/>\n' for g,k in L if not g.is_empty)
-open(f'peace-love-{WORD.lower()}-colorado.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="4500" height="5400" viewBox="0 0 4500 5400"><title>Peace Love and {WORD.title()} - Colorado</title><g transform="translate(2210 2560)">\n{body}</g></svg>')
+open(f'peace-love-{WORD.lower()}-colorado.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="4500" height="5400" viewBox="0 0 4500 5400"><title>Peace Love and {WORD.title()} - Colorado</title><g transform="translate(2250 2700)">\n{body}</g></svg>')
