@@ -37,7 +37,7 @@ public class GoProHttpTest {
     void film() throws Exception { cam.film(300, out, () -> steps.add("started"), () -> steps.add("stopped"), p -> { if (!steps.contains("copy")) steps.add("copy"); }); }
 
     @Test public void setsUpVideoModeAndCarriesOnWhenASettingIsRefused() throws Exception {
-        cam.setUp(); assertTrue(log.contains("/gopro/camera/presets/set_group?id=1000")); assertTrue(log.contains("/gopro/camera/setting?setting=2&option=9")); assertTrue(log.contains("/gopro/camera/setting?setting=3&option=5"));
+        cam.setUp(); assertTrue(log.indexOf("/gopro/camera/setting?setting=175&option=1") >= 0 && log.indexOf("/gopro/camera/setting?setting=175&option=1") < log.indexOf("/gopro/camera/setting?setting=2&option=9")); assertTrue(log.contains("/gopro/camera/setting?setting=183&option=0")); assertTrue(log.contains("/gopro/camera/presets/set_group?id=1000")); assertTrue(log.contains("/gopro/camera/setting?setting=2&option=9")); assertTrue(log.contains("/gopro/camera/setting?setting=3&option=5"));
         assertEquals("HERO12 Black", cam.model()); assertEquals(77, cam.battery);
     }
     @Test public void filmsAndCopiesTheNewClipOnly() throws Exception { clips = 3; film(); assertArrayEquals(video, Files.readAllBytes(out.toPath())); assertTrue(log.contains("/videos/DCIM/100GOPRO/GX010004.MP4")); assertEquals(Arrays.asList("started", "stopped", "copy"), steps); }

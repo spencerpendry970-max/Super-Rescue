@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '8.10.1' }
 android {
     namespace 'com.magnusflow.booth'
     compileSdk 35
-    defaultConfig { applicationId 'com.magnusflow.booth'; minSdk 29; targetSdk 34; versionCode 1; versionName '1.0' }
+    defaultConfig { applicationId 'com.magnusflow.booth'; minSdk 29; targetSdk 34; versionCode 2; versionName '1.1' }
     sourceSets { main { assets.srcDirs = ['../../web'] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     androidResources { noCompress 'mp4', 'aac' }

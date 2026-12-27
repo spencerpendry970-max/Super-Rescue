@@ -42,12 +42,13 @@ class GoProHttp {
     void keepAlive() throws IOException { get("/gopro/camera/keep_alive"); }
     String model() { try { JSONObject o = new JSONObject(get("/gopro/camera/info")); return (o.has("info") ? o.getJSONObject("info") : o).optString("model_name", "GoPro"); } catch (Exception e) { return "GoPro"; } }
 
-    /** Video mode, 1080p, 60 fps, and stay awake. */
+    /** Video mode, 1080p, 60 fps, standard bit rate, 8-bit color, and stay awake. */
     void setUp() throws IOException, InterruptedException {
         waitIdle(20000);
         tryGet("/gopro/camera/analytics/set_client_info");
+        tryGet("/gopro/camera/setting?setting=175&option=1"); waitIdle(8000);   // Pro controls: HERO11 "Easy" mode can lock the settings below
         tryGet("/gopro/camera/presets/set_group?id=1000"); waitIdle(8000);
-        for (String s : new String[]{"59&option=0", "2&option=9", "3&option=5"}) { tryGet("/gopro/camera/setting?setting=" + s); waitIdle(8000); }
+        for (String s : new String[]{"59&option=0", "2&option=9", "3&option=5", "182&option=0", "183&option=0"}) { tryGet("/gopro/camera/setting?setting=" + s); waitIdle(8000); }
     }
     void waitIdle(long ms) throws IOException, InterruptedException {
         long end = System.currentTimeMillis() + ms; IOException last = null;
