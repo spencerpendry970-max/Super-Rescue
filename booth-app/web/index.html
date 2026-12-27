@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Magnus Flow 360</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<section id="home" class="screen">
+  <button class="chip" id="cam" aria-live="polite"><i></i><span>GoPro not connected</span></button>
+  <img class="shroom" src="img/mushroom.png" alt="">
+  <img class="wordmark" src="img/wordmark.png" alt="Magnus Flow">
+  <h1>360 Video Booth</h1>
+  <button class="big" id="start">Start filming</button>
+  <button class="gear" id="gear" >Booth settings</button>
+</section>
+
+<section id="shoot" class="screen" hidden>
+  <p class="lead" id="shootLead">Guest on the platform</p>
+  <div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90"/><circle id="arc" cx="100" cy="100" r="90"/></svg><b id="count" aria-live="assertive">3</b></div>
+  <p class="sub" id="shootSub">Start the spin on 1</p>
+  <button class="quiet" id="shootCancel">Cancel</button>
+</section>
+
+<section id="send" class="screen" hidden>
+  <div class="stage">
+    <video id="play" playsinline loop muted hidden></video>
+    <div id="making"><img src="img/mushroom.png" alt=""><p id="makeMsg" aria-live="polite">Getting your video</p><div class="bar"><i id="bar"></i></div></div>
+    <button class="sound" id="sound" hidden>Turn sound on</button>
+  </div>
+  <div class="panel">
+    <h2 id="sendTitle">Guest's phone number</h2>
+    <output id="num" class="num empty">(555) 555-5555</output>
+    <div class="keys" id="keys"></div>
+    <button class="big" id="text" disabled>Text the reel</button>
+    <p class="fine">Ask first: they'll get one text with their video. Message rates may apply.</p>
+    <div class="row"><button class="quiet" id="again">Film again</button><button class="quiet" id="skip">Skip text</button></div>
+  </div>
+</section>
+
+<section id="sent" class="screen" hidden>
+  <img class="shroom" src="img/mushroom.png" alt="">
+  <h1 id="sentTitle">Sending the reel</h1>
+  <p class="sub" id="sentSub"></p>
+  <button class="big" id="next">Next guest</button>
+</section>
+
+<section id="settings" class="screen sheet" hidden>
+  <header><h2>Booth settings</h2><button class="quiet" id="closeSet">Done</button></header>
+  <div class="card"><h3>GoPro</h3><p id="camInfo">Turn the camera on, then tap Connect.</p>
+    <div class="row"><button id="connect">Connect GoPro</button><button class="quiet" id="manualBtn">Type Wi-Fi details</button></div>
+    <form id="manual" hidden><label>Camera Wi-Fi name<input id="ssid" autocapitalize="off" autocomplete="off"></label><label>Camera Wi-Fi password<input id="pass" autocapitalize="off" autocomplete="off"></label><button>Join camera Wi-Fi</button></form>
+    <label>Camera mounted<select id="rotate"><option value="0">Upright (automatic)</option><option value="90">Sideways, turn right</option><option value="270">Sideways, turn left</option><option value="180">Upside down</option></select></label>
+  </div>
+  <div class="card"><h3>Texting</h3><p id="textInfo"></p><div class="row"><button id="allowText">Allow texting</button></div></div>
+  <div class="card"><h3>Video</h3>
+    <label>Frame<select id="frame"><option value="frame-nye">New Year's Eve 2027</option><option value="frame">Magnus Flow, any event</option></select></label>
+    <label>Countdown<select id="secs"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
+    <div class="row"><button id="practice">Practice without a GoPro</button><button class="quiet" id="pick">Use a saved video</button></div>
+    <input id="file" type="file" accept="video/*" hidden>
+  </div>
+  <div class="card"><h3>Recent reels</h3><ul id="recent"></ul><button class="quiet" id="clear">Clear this list</button></div>
+</section>
+<div id="toast" role="alert" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

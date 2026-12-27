@@ -1,0 +1,2 @@
+<resources><string name="app_name">Magnus Flow 360</string>
+<style name="Booth" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">#050412</item><item name="android:statusBarColor">#050412</item><item name="android:navigationBarColor">#050412</item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item></style></resources>

@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' version '8.10.1' }
+android {
+    namespace 'com.magnusflow.booth'
+    compileSdk 35
+    defaultConfig { applicationId 'com.magnusflow.booth'; minSdk 29; targetSdk 34; versionCode 1; versionName '1.0' }
+    sourceSets { main { assets.srcDirs = ['../../web'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress 'mp4', 'aac' }
+    testOptions { unitTests.returnDefaultValues = true }
+}
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+    testImplementation('com.klinkerapps:android-smsmms:5.2.6') { transitive = false }   // Android's own MMS parser, used only to check our messages
+}

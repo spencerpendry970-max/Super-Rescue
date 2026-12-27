@@ -1,0 +1,1 @@
+<network-security-config><!-- GoPro cameras only speak plain http on their own Wi-Fi --><domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">10.5.5.9</domain></domain-config></network-security-config>
