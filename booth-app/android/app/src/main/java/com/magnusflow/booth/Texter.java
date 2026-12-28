@@ -40,18 +40,30 @@ class Texter {
             default: return "The message did not go through (code " + r + ")";
         }
     }
+    private static String simName(int st) {
+        switch (st) { case TelephonyManager.SIM_STATE_READY: return "ready"; case TelephonyManager.SIM_STATE_ABSENT: return "empty"; case TelephonyManager.SIM_STATE_PIN_REQUIRED: case TelephonyManager.SIM_STATE_PUK_REQUIRED: return "locked"; default: return "not active (" + st + ")"; }
+    }
+    private int slots(TelephonyManager t) { return Math.max(1, android.os.Build.VERSION.SDK_INT >= 30 ? t.getActiveModemCount() : t.getPhoneCount()); }
+    /** The line to text from: Android's chosen texting SIM, or else the first working one. The SIM or eSIM can be in any slot. */
+    private int line() {
+        int sub = SubscriptionManager.getDefaultSmsSubscriptionId(); if (SubscriptionManager.isValidSubscriptionId(sub)) return sub;
+        TelephonyManager t = a.getSystemService(TelephonyManager.class); SubscriptionManager sm = a.getSystemService(SubscriptionManager.class); if (t == null || sm == null) return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+        for (int i = 0; i < slots(t); i++) { int[] ids = sm.getSubscriptionIds(i); if (ids != null && ids.length > 0 && SubscriptionManager.isValidSubscriptionId(ids[0])) return ids[0]; }
+        return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+    }
     private SmsManager sms() {
-        int sub = SubscriptionManager.getDefaultSmsSubscriptionId(); SmsManager m = android.os.Build.VERSION.SDK_INT >= 31 ? a.getSystemService(SmsManager.class) : SmsManager.getDefault();
+        int sub = line(); SmsManager m = android.os.Build.VERSION.SDK_INT >= 31 ? a.getSystemService(SmsManager.class) : SmsManager.getDefault();
         if (sub == SubscriptionManager.INVALID_SUBSCRIPTION_ID || m == null) return m;
         return android.os.Build.VERSION.SDK_INT >= 31 ? m.createForSubscriptionId(sub) : SmsManager.getSmsManagerForSubscriptionId(sub);
     }
     JSONObject state() throws Exception {
-        TelephonyManager t = a.getSystemService(TelephonyManager.class); boolean phone = a.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY) && t != null;
-        boolean sim = phone && t.getSimState() == TelephonyManager.SIM_STATE_READY, allowed = ContextCompat.checkSelfPermission(a, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED;
-        int max = 1_000_000;
+        TelephonyManager t = a.getSystemService(TelephonyManager.class); boolean sim = false; StringBuilder seen = new StringBuilder();
+        try { sim = SubscriptionManager.isValidSubscriptionId(line()); } catch (RuntimeException ignored) { }
+        if (t == null) seen.append("no phone service"); else for (int i = 0; i < slots(t); i++) { int st = t.getSimState(i); sim |= st == TelephonyManager.SIM_STATE_READY; seen.append(i > 0 ? ", " : "").append("SIM ").append(i + 1).append(' ').append(simName(st)); }
+        boolean allowed = ContextCompat.checkSelfPermission(a, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED; int max = 1_000_000;
         if (sim) try { Bundle b = sms().getCarrierConfigValues(); int v = b == null ? 0 : b.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE); if (v > 200_000) max = Math.min(v, 2_500_000); } catch (Exception ignored) { }
-        return new JSONObject().put("canSend", sim && allowed).put("needsPermission", sim && !allowed).put("maxBytes", max - 6000)
-            .put("why", !sim ? "This device has no working phone SIM, so it cannot send texts by itself. Reels can still be shared from Recent reels." : allowed ? "" : "Tap Allow texting, then Allow.");
+        return new JSONObject().put("canSend", sim && allowed).put("needsPermission", sim && !allowed).put("handoff", !sim).put("maxBytes", max - 6000)
+            .put("why", !sim ? "Text the reel will open your Messages app with the video. Press send there. (Android reports: " + seen + ")" : allowed ? "" : "Tap Allow texting, then Allow.");
     }
     void send(String id, String number, String text, File video) {
         try {

@@ -13,8 +13,8 @@ const fake = {
   urls: {},
   connect() { later(50, { type: 'gopro', state: 'searching', msg: 'Looking for your GoPro' }); later(300, { type: 'gopro', state: 'ready', msg: 'HERO12 Black connected', battery: 88 }); },
   join() { this.connect(); }, record(ms) { later(100, { type: 'rec', phase: 'started' }); later(100 + ms, { type: 'rec', phase: 'stopped' }); later(300 + ms, { type: 'rec', phase: 'downloading', pct: 60 }); later(500 + ms, { type: 'rec', phase: 'done', url: 'media/demo.mp4' }); },
-  cancel() {}, sms: () => ({ canSend: true, needsPermission: false, maxBytes: 1_000_000 }), allowText() {},
-  sendText(id) { later(500, { type: 'text', id, ok: !window.failText, msg: window.failText ? 'No cell signal' : '' }); }, openMessages() {}, share() {}, ready() {},
+  cancel() {}, sms: () => ({ canSend: !window.noSim, handoff: !!window.noSim, needsPermission: false, maxBytes: 1_000_000 }), allowText() {},
+  sendText(id) { later(500, { type: 'text', id, ok: !window.failText, msg: window.failText ? 'No cell signal' : '' }); }, openMessages(...a) { (window.opened ||= []).push(a); }, share() {}, ready() {},
 };
 
 export const native = {

@@ -91,13 +91,17 @@ for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Del
 const words = () => cfg.frame === 'frame-nye' ? 'Your Magnus Flow 360 reel is here! Happy New Year!' : 'Your Magnus Flow 360 reel is here!';
 $('text').onclick = () => {
   const me = job; if (!me || !valid(digits)) return;
-  me.number = '+1' + digits; $('sentTitle').textContent = me.done ? 'Sending the reel' : 'Finishing the reel'; $('sentSub').textContent = `To ${pretty(digits)}. You can bring up the next guest.`;
+  me.number = '+1' + digits; $('sentTitle').textContent = me.done ? 'Sending the reel' : 'Finishing the reel'; const hand = native.sms().handoff; $('sentSub').textContent = `To ${pretty(digits)}. ${hand ? 'Messages will open. Press send there, then come back.' : 'You can bring up the next guest.'}`;
   digits = ''; drawNum(); show('sent'); if (me.done) sendNow(me);
-  clearTimeout(sentTimer); sentTimer = setTimeout(() => { if (!$('sent').hidden) home(); }, 8000);
+  clearTimeout(sentTimer); if (!hand) sentTimer = setTimeout(() => { if (!$('sent').hidden) home(); }, 8000);
 };
 function sendNow(me) {
   remember({ id: me.id, number: me.number, status: 'Sending' });
   const s = native.sms();
+  if (s.handoff) {                                // no line of its own: hand the reel to the Messages app, but never in the middle of the next guest
+    if ($('sent').hidden && $('settings').hidden) return textDone({ id: me.id, ok: false, msg: 'Ready to send from Messages' });
+    $('sentTitle').textContent = 'Press send in Messages'; remember({ id: me.id, status: 'Opened in Messages' }); return native.openMessages(me.id, me.number, words());
+  }
   if (me.noText || !s.canSend) return textDone({ id: me.id, ok: false, msg: me.noText ? 'The video is too big for your phone carrier' : s.why || 'Texting is not set up' });
   native.sendText(me.id, me.number, words());
 }

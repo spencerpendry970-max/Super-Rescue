@@ -17,6 +17,7 @@ An operator app for an Android tablet. The GoPro films, the tablet makes a brand
 ## Each guest
 Start filming > 3-second countdown > GoPro films 5.4 seconds > type the guest's number while the reel is made > Text the reel.
 Full-quality copies go to the gallery in Movies/Magnus Flow. The texted copy is smaller, to fit the phone carrier's limit.
+If Android offers no SIM to the app, **Text the reel** opens the Messages app with the video instead, and you press send there.
 Failed texts stay under Booth settings > Recent reels with **Text again**, **Open in Messages** and **Share**. Once a text is sent, only the last four digits are kept.
 
 ## Change things

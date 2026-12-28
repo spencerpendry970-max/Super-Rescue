@@ -23,6 +23,12 @@ const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascrip
       await p.click('#text'); await p.waitForTimeout(900); await shot('7-sent'); const r = await p.evaluate(() => JSON.parse(localStorage.recent)); assert.equal(r[0].status, 'Texted'); assert.equal(r[0].last4, '5678'); assert(!r[0].number);
       await p.click('#next'); assert(await p.isVisible('#home'));
     }),
+    flow('handoff', { width: 800, height: 1280 }, async (p, shot) => {                    // no SIM of its own: the reel goes to the Messages app, once, and never over the next guest
+      await p.evaluate(() => { window.noSim = true; }); await p.click('#gear'); await p.click('#practice'); await p.waitForSelector('#send:not([hidden])', { timeout: 15000 }); await type(p, '5552345678'); await p.click('#text');
+      await p.waitForFunction(() => window.opened?.length === 1, null, { timeout: 90000 }); assert.equal(await p.evaluate(() => window.opened[0][1]), '+15552345678'); assert.equal(await p.evaluate(() => JSON.parse(localStorage.recent)[0].status), 'Opened in Messages'); await shot('1-sent');
+      await p.click('#next'); await p.click('#gear'); await p.click('#practice'); await p.waitForSelector('#send:not([hidden])', { timeout: 15000 }); await type(p, '5552345679'); await p.click('#text'); await p.click('#next');
+      await p.waitForFunction(() => JSON.parse(localStorage.recent)[0].status === 'Not sent', null, { timeout: 90000 }); assert.equal(await p.evaluate(() => window.opened.length), 1);
+    }),
     flow('phone', { width: 360, height: 740 }, async (p, shot, inView) => {               // number typed before the reel is finished, then the text fails and is retried
       await inView('#start'); await inView('#gear'); await shot('1-home'); await p.evaluate(() => { window.failText = true; }); await p.click('#gear'); await p.click('#practice');
       await p.waitForSelector('#send:not([hidden])', { timeout: 15000 }); await type(p, '15552345678'); await inView('#skip'); await shot('5-making'); await p.click('#text'); assert(await p.isVisible('#sent'));
