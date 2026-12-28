@@ -47,19 +47,15 @@ class GoProLink {
     }
 
     // ---- Bluetooth: each step waits for the camera's answer
-    private final BlockingQueue<Object[]> answers = new LinkedBlockingQueue<>();
-    private Object[] await(String what, long ms, String problem) throws IOException, InterruptedException {
-        long end = System.currentTimeMillis() + ms; Object[] a;
-        while ((a = answers.poll(Math.max(1, end - System.currentTimeMillis()), TimeUnit.MILLISECONDS)) != null) { if (a[0].equals(what)) return a; if (a[0].equals("lost")) throw new IOException(problem); }
-        throw new IOException(problem);
-    }
+    private final Mailbox mail = new Mailbox();
+    private Object[] await(String what, long ms, String problem) throws IOException, InterruptedException { Object[] a = mail.poll(what, ms, problem); if (a == null) throw new IOException(problem); return a; }
     private final BluetoothGattCallback cb = new BluetoothGattCallback() {
-        @Override public void onConnectionStateChange(BluetoothGatt g, int st, int now) { if (g == gatt || gatt == null) answers.add(new Object[]{now == BluetoothProfile.STATE_CONNECTED ? "link" : "lost", null}); }
-        @Override public void onServicesDiscovered(BluetoothGatt g, int st) { answers.add(new Object[]{"services", null}); }
-        @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic ch, int st) { answers.add(new Object[]{"read", st == 0 ? ch.getValue() : null}); }
-        @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic ch, int st) { answers.add(new Object[]{"write", st}); }
-        @Override public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int st) { answers.add(new Object[]{"notify", st}); }
-        @Override public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic ch) { if (CMD_RSP.equals(ch.getUuid())) answers.add(new Object[]{"reply", ch.getValue()}); }
+        @Override public void onConnectionStateChange(BluetoothGatt g, int st, int now) { if (gatt != null && g != gatt) return; if (now == BluetoothProfile.STATE_CONNECTED) mail.add("link", st, null); else if (now == BluetoothProfile.STATE_DISCONNECTED) mail.lost(); }
+        @Override public void onServicesDiscovered(BluetoothGatt g, int st) { mail.add("services", st, null); }
+        @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic ch, int st) { mail.add("read", st, ch.getValue()); }
+        @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic ch, int st) { mail.add("write", st, null); }
+        @Override public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int st) { mail.add("notify", st, null); }
+        @Override public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic ch) { if (CMD_RSP.equals(ch.getUuid())) mail.add("reply", 0, ch.getValue()); }
     };
     private static BluetoothGattCharacteristic find(BluetoothGatt g, UUID u) throws IOException { for (BluetoothGattService s : g.getServices()) { BluetoothGattCharacteristic x = s.getCharacteristic(u); if (x != null) return x; } throw new IOException("This GoPro is not supported. The booth needs a HERO9 Black or newer"); }
 
@@ -67,7 +63,7 @@ class GoProLink {
         BluetoothManager bm = c.getSystemService(BluetoothManager.class); BluetoothAdapter ad = bm == null ? null : bm.getAdapter();
         if (ad == null || !ad.isEnabled()) throw new IOException("Turn on Bluetooth, then tap Connect");
         if (!c.getSystemService(WifiManager.class).isWifiEnabled()) throw new IOException("Turn on Wi-Fi, then tap Connect");
-        say("searching", "Looking for your GoPro. Keep it on and close by"); answers.clear();
+        say("searching", "Looking for your GoPro. Keep it on and close by"); mail.reset();
         BluetoothLeScanner sc = ad.getBluetoothLeScanner(); LinkedBlockingQueue<BluetoothDevice> found = new LinkedBlockingQueue<>();
         ScanCallback scan = new ScanCallback() { @Override public void onScanResult(int t, ScanResult r) { found.offer(r.getDevice()); } };
         sc.startScan(Collections.singletonList(new ScanFilter.Builder().setServiceUuid(SERVICE).build()), new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scan);
@@ -75,20 +71,31 @@ class GoProLink {
         check(s); if (d == null) throw new IOException("No GoPro found. Turn it on. The first time, also choose Connections, then Connect Device (or Quik App) on the camera");
         say("pairing", "Found " + (d.getName() == null ? "your GoPro" : d.getName()) + ". Tap Pair if Android asks");
         String lost = "The GoPro dropped the connection. On the camera choose Connections, then Connect Device (or Quik App), and tap Connect again";
-        for (int i = 0; ; i++) { gatt = d.connectGatt(c, false, cb, BluetoothDevice.TRANSPORT_LE); try { await("link", 12000, lost); break; } catch (IOException e) { closeGatt(); check(s); if (i == 2) throw e; Thread.sleep(600); answers.clear(); } }
+        for (int i = 0; ; i++) { gatt = d.connectGatt(c, false, cb, BluetoothDevice.TRANSPORT_LE); try { await("link", 12000, lost); break; } catch (IOException e) { closeGatt(); check(s); if (i == 2) throw e; Thread.sleep(600); mail.reset(); } }
         BluetoothGatt g = gatt; if (g == null) throw new CancellationException();
         if (d.getBondState() != BluetoothDevice.BOND_BONDED) { d.createBond(); long end = System.currentTimeMillis() + 30000; while (d.getBondState() != BluetoothDevice.BOND_BONDED) { check(s); if (System.currentTimeMillis() > end) throw new IOException(lost); Thread.sleep(200); } Thread.sleep(500); }
         g.discoverServices(); await("services", 12000, lost);
         String ssid = read(g, SSID, lost), pass = read(g, PASS, lost);
         BluetoothGattCharacteristic rsp = find(g, CMD_RSP); g.setCharacteristicNotification(rsp, true); BluetoothGattDescriptor dd = rsp.getDescriptor(CCC);
-        if (dd != null) { dd.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE); g.writeDescriptor(dd); await("notify", 6000, lost); }
+        for (int i = 0; dd != null && i < 3; i++) { mail.clear("notify"); dd.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE); if (g.writeDescriptor(dd)) { Object[] a = mail.poll("notify", 5000, lost); if (a != null && (int) a[0] == 0) break; } Thread.sleep(500); }
         try { byte[] n = "Magnus Flow".getBytes(StandardCharsets.UTF_8), m = new byte[7 + n.length]; m[0] = (byte) (6 + n.length); m[1] = 3; m[2] = 1; m[3] = 8; m[4] = 1; m[5] = 0x12; m[6] = (byte) n.length; System.arraycopy(n, 0, m, 7, n.length); write(g, NET, m, lost); } catch (IOException ignored) { /* only closes the camera's pairing screen */ }
-        write(g, CMD, new byte[]{3, 0x17, 1, 1}, lost);                                            // switch the camera's Wi-Fi on
-        for (; ; ) { byte[] r = (byte[]) await("reply", 8000, "The GoPro did not turn its Wi-Fi on")[1]; if (r != null && r.length > 2 && r[1] == 0x17) { if (r[2] != 0) throw new IOException("The GoPro could not turn its Wi-Fi on"); break; } }
+        say("pairing", "Turning on the GoPro's Wi-Fi"); boolean on = false;
+        for (int i = 0; i < 3 && !on; i++) {
+            check(s); mail.clear("reply"); write(g, CMD, new byte[]{3, 0x17, 1, 1}, lost); Object[] a;
+            while (!on && (a = mail.poll("reply", 4000, lost)) != null) { byte[] r = (byte[]) a[1]; if (r != null && r.length > 2 && r[1] == 0x17) { if (r[2] == 0) on = true; else break; } }
+        }
+        // Even without an answer the Wi-Fi is often on, so carry on: joining it is the real test.
         Thread.sleep(1500); return new String[]{ssid, pass};
     }
-    private String read(BluetoothGatt g, UUID u, String lost) throws Exception { for (int i = 0; ; i++) { g.readCharacteristic(find(g, u)); byte[] v = (byte[]) await("read", 10000, lost)[1]; if (v != null) return new String(v, StandardCharsets.UTF_8).replace("\0", "").trim(); if (i == 3) throw new IOException(lost); Thread.sleep(700); } }
-    private void write(BluetoothGatt g, UUID u, byte[] v, String lost) throws Exception { BluetoothGattCharacteristic x = find(g, u); x.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT); x.setValue(v); g.writeCharacteristic(x); await("write", 6000, lost); }
+    private String read(BluetoothGatt g, UUID u, String lost) throws Exception {
+        for (int i = 0; i < 5; i++) { mail.clear("read"); if (g.readCharacteristic(find(g, u))) { Object[] a = mail.poll("read", 6000, lost); if (a != null && (int) a[0] == 0 && a[1] != null) return new String((byte[]) a[1], StandardCharsets.UTF_8).replace("\0", "").trim(); } Thread.sleep(700); }
+        throw new IOException(lost);
+    }
+    private void write(BluetoothGatt g, UUID u, byte[] v, String lost) throws Exception {
+        BluetoothGattCharacteristic x = find(g, u); x.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT); x.setValue(v);
+        for (int i = 0; i < 4; i++) { mail.clear("write"); if (g.writeCharacteristic(x)) { Object[] a = mail.poll("write", 5000, lost); if (a != null && (int) a[0] == 0) return; } Thread.sleep(400); }
+        throw new IOException("The GoPro did not accept a command. Turn it off and on, then tap Connect");
+    }
     private void closeGatt() { BluetoothGatt g = gatt; gatt = null; if (g != null) { g.disconnect(); g.close(); } }
 
     // ---- Wi-Fi
