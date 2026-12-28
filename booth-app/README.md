@@ -5,7 +5,7 @@ An operator app for an Android tablet. The GoPro films, the tablet makes a brand
 ## What you need
 - An Android 10 or newer tablet or phone with internet. Mobile data is best, because the GoPro may take over the tablet's Wi-Fi.
 - A GoPro HERO9 Black or newer with a memory card, mounted upright on the arm.
-- The `site/magnus-booth` add-on on the Magnus Flow WordPress site. It stores the reels and shows each guest their page.
+- The `site/magnus-booth` add-on on the WordPress site that hosts the reels (esjayent.com). It stores the reels and shows each guest their page.
 
 ## Install
 1. Open the APK on the tablet and allow installs from that app when Android asks.

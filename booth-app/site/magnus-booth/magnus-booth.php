@@ -62,7 +62,6 @@ add_action( 'init', function () {
 	status_header( 200 );
 	header( 'Content-Type: text/html; charset=utf-8' );
 	$img  = plugins_url( 'img', __FILE__ );
-	$shop = get_option( 'wpcom_public_coming_soon' ) || get_option( 'wpcom_coming_soon' ) || (int) get_option( 'blog_public' ) < 0 ? '' : home_url( '/' );
 	require __DIR__ . '/page.php';
 	exit;
 }, 0 );

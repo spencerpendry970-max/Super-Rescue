@@ -14,7 +14,7 @@ main{width:min(100%,400px);background:rgb(13 17 64/.96);border:3px solid #4ee8ff
 video{height:min(56svh,560px);max-width:100%;aspect-ratio:9/16;border-radius:16px;background:#050412;display:block}
 button,.btn{font:400 24px/1.1 Fondamento,serif;color:#050412;background:linear-gradient(#ffe282,#ffaa28 45%,#ff5f3c);border:0;border-radius:16px;padding:14px 26px;min-height:52px;width:100%;text-decoration:none;cursor:pointer;display:block}
 .second{background:#141a5a;color:#f3f1ff;box-shadow:inset 0 0 0 2px #4ee8ff}button:focus-visible,a:focus-visible{outline:3px solid #ffe282;outline-offset:3px}button:disabled{opacity:.6}
-.actions{display:grid;gap:10px;width:100%}p{color:#d5d7f5;text-wrap:balance}a.shop{color:#4ee8ff}
+.actions{display:grid;gap:10px;width:100%}p{color:#d5d7f5;text-wrap:balance}
 #done{display:grid;gap:14px;justify-items:center;width:100%}#wait{display:grid;gap:14px;justify-items:center;padding:12px 0}#wait img{width:130px;animation:b 1s ease-in-out infinite alternate}@keyframes b{to{transform:translateY(-8px) rotate(4deg)}}
 @media(prefers-reduced-motion:reduce){#wait img{animation:none}}
 </style>
@@ -29,7 +29,6 @@ button,.btn{font:400 24px/1.1 Fondamento,serif;color:#050412;background:linear-g
 <div class="actions"><button id="save">Save my reel</button><button id="share" class="second" hidden>Share</button></div>
 <p id="tip" aria-live="polite"></p>
 </div>
-<?php if ( $shop ) : ?><a class="shop" href="<?php echo esc_url( $shop ); ?>">See Magnus Flow light-up flow toys</a><?php endif; ?>
 </main>
 <script>
 (() => {
