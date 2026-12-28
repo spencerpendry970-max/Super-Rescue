@@ -5,7 +5,6 @@ import { FPS, FRAMES, LENGTH, SOURCE_SECONDS, sourceTime, look } from './timelin
 
 // Sides are multiples of 16, which phone and tablet video encoders need.
 const FULL = { w: 720, h: 1280, bitrate: 8_000_000 };
-const TEXT = rate => ({ ...(rate < 700_000 ? { w: 432, h: 768 } : { w: 576, h: 1024 }), bitrate: Math.round(rate), oneKey: true });
 const AUDIO_BYTES = 70_000;
 
 function demux(buffer) {
@@ -203,17 +202,12 @@ async function render(clip, sizes, codec, opt) {
   } catch (e) { failure = e; outs.forEach(o => o.cancel()); throw e; } finally { for (const p of pics.values()) p.close(); if (dec.state !== 'closed') dec.close(); paint.close(); }
 }
 
-export async function makeReel(buffer, { art, beat, rotate = 0, maxTextBytes = 1_000_000, onProgress }) {
+export async function makeReel(buffer, { art, beat, rotate = 0, onProgress }) {
   if (!('VideoEncoder' in self)) throw new Error('Update "Android System WebView" in the Play Store, then try again');
-  const clip = await demux(buffer), audio = parseAac(beat), win = opening(art), opt = { art, audio, win, rotate, onProgress };
-  let rate = Math.min(2_600_000, Math.max(150_000, (maxTextBytes * .86 - AUDIO_BYTES) * 8 / LENGTH)), error;
+  const clip = await demux(buffer), audio = parseAac(beat), win = opening(art); let error;
   for (const codec of await pickCodecs(FULL)) {
-    try {
-      let [full, text] = await render(clip, [FULL, TEXT(rate)], codec, opt);
-      // some encoders overshoot: squeeze again until the phone company will accept it
-      for (let i = 0; text.length > maxTextBytes && i < 3; i++) { rate *= maxTextBytes / text.length * .85; [text] = await render(clip, [TEXT(rate)], codec, { ...opt, onProgress: null }); }
-      return { full, text: text.length <= maxTextBytes ? text : null, codec };
-    } catch (e) { error = e; console.warn('Reel attempt failed', codec, e); }
+    try { const [full] = await render(clip, [FULL], codec, { art, audio, win, rotate, onProgress }); return { full, codec }; }
+    catch (e) { error = e; console.warn('Reel attempt failed', codec, e); }
   }
   throw error || new Error('This device cannot make MP4 videos');
 }

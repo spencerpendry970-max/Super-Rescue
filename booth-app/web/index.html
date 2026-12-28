@@ -30,30 +30,29 @@
     <button class="sound" id="sound" hidden>Turn sound on</button>
   </div>
   <div class="panel">
-    <h2 id="sendTitle">Guest's phone number</h2>
-    <output id="num" class="num empty">(555) 555-5555</output>
-    <div class="keys" id="keys"></div>
-    <button class="big" id="text" disabled>Text the reel</button>
-    <p class="fine">Ask first: they'll get one text with their video. Message rates may apply.</p>
-    <div class="row"><button class="quiet" id="again">Film again</button><button class="quiet" id="skip">Skip text</button></div>
+    <h2>Scan to get your reel</h2>
+    <div class="qr" id="qr" role="img" aria-label="QR code for this guest's reel"></div>
+    <p class="fine" id="upMsg" aria-live="polite"></p>
+    <button class="big" id="next">Next guest</button>
+    <div class="row"><button class="quiet" id="again">Film again</button></div>
   </div>
 </section>
 
-<section id="sent" class="screen" hidden>
-  <img class="shroom" src="img/mushroom.png" alt="">
-  <h1 id="sentTitle">Sending the reel</h1>
-  <p class="sub" id="sentSub"></p>
-  <button class="big" id="next">Next guest</button>
+<section id="code" class="screen" hidden>
+  <h2>Scan to get your reel</h2>
+  <div class="qr" id="qr2" role="img" aria-label="QR code for this guest's reel"></div>
+  <p class="sub" id="upMsg2" aria-live="polite"></p>
+  <button class="big" id="codeDone">Done</button>
 </section>
 
 <section id="settings" class="screen sheet" hidden>
   <header><h2>Booth settings</h2><button class="quiet" id="closeSet">Done</button></header>
   <div class="card"><h3>GoPro</h3><p id="camInfo">Turn the camera on, then tap Connect.</p>
-    <div class="row"><button id="connect">Connect GoPro</button><button class="quiet" id="manualBtn">Type Wi-Fi details</button></div>
+    <div class="row"><button id="connect">Connect GoPro</button><button class="quiet" id="leave" hidden>Disconnect</button><button class="quiet" id="manualBtn">Type Wi-Fi details</button></div>
     <form id="manual" hidden><label>Camera Wi-Fi name<input id="ssid" autocapitalize="off" autocomplete="off"></label><label>Camera Wi-Fi password<input id="pass" autocapitalize="off" autocomplete="off"></label><button>Join camera Wi-Fi</button></form>
     <label>Camera mounted<select id="rotate"><option value="0">Upright (automatic)</option><option value="90">Sideways, turn right</option><option value="270">Sideways, turn left</option><option value="180">Upside down</option></select></label>
   </div>
-  <div class="card"><h3>Texting</h3><p id="textInfo"></p><div class="row"><button id="allowText">Allow texting</button></div></div>
+  <div class="card"><h3>Guest links</h3><p id="linkInfo"></p><div class="row"><button id="retry">Upload now</button></div></div>
   <div class="card"><h3>Video</h3>
     <label>Frame<select id="frame"><option value="frame-nye">New Year's Eve 2027</option><option value="frame">Magnus Flow, any event</option></select></label>
     <label>Countdown<select id="secs"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>

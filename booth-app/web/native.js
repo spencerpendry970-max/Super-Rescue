@@ -13,8 +13,8 @@ const fake = {
   urls: {},
   connect() { later(50, { type: 'gopro', state: 'searching', msg: 'Looking for your GoPro' }); later(300, { type: 'gopro', state: 'ready', msg: 'HERO12 Black connected', battery: 88 }); },
   join() { this.connect(); }, record(ms) { later(100, { type: 'rec', phase: 'started' }); later(100 + ms, { type: 'rec', phase: 'stopped' }); later(300 + ms, { type: 'rec', phase: 'downloading', pct: 60 }); later(500 + ms, { type: 'rec', phase: 'done', url: 'media/demo.mp4' }); },
-  cancel() {}, sms: () => ({ canSend: !window.noSim, handoff: !!window.noSim, needsPermission: false, maxBytes: 1_000_000 }), allowText() {},
-  sendText(id) { later(500, { type: 'text', id, ok: !window.failText, msg: window.failText ? 'No cell signal' : '' }); }, openMessages(...a) { (window.opened ||= []).push(a); }, share() {}, ready() {},
+  cancel() {}, site: () => 'https://example.com', retry() { for (const [i, c] of Object.entries(this.queue)) this.upload(i, c); }, leave() { later(10, { type: 'gopro', state: 'off', msg: 'GoPro disconnected' }); }, queue: {},
+  upload(id, code) { later(50, { type: 'up', id, state: 'sending', msg: '' }); if (window.offline) { this.queue[id] = code; later(300, { type: 'up', id, state: 'waiting', msg: 'No internet right now' }); } else { delete this.queue[id]; later(500, { type: 'up', id, state: 'online', msg: '' }); } }, share() {}, ready() {},
 };
 
 export const native = {
@@ -23,10 +23,10 @@ export const native = {
   join: (s, p) => (app || fake).join(s, p),
   record: ms => (app || fake).record(ms),
   cancel: () => (app || fake).cancel(),
-  sms: () => app ? JSON.parse(app.sms()) : fake.sms(),
-  allowText: () => (app || fake).allowText(),
-  sendText: (id, number, message) => (app || fake).sendText(id, number, message),
-  openMessages: (id, number, message) => (app || fake).openMessages(id, number, message),
+  site: () => (app || fake).site(),
+  upload: (id, code) => (app || fake).upload(id, code),
+  retry: () => (app || fake).retry(),
+  leave: () => (app || fake).leave(),
   share: id => (app || fake).share(id),
   async save(id, kind, bytes) {
     if (!app) { fake.urls[id + kind] = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })); return; }

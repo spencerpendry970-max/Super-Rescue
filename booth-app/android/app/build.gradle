@@ -2,7 +2,11 @@ plugins { id 'com.android.application' version '8.10.1' }
 android {
     namespace 'com.magnusflow.booth'
     compileSdk 35
-    defaultConfig { applicationId 'com.magnusflow.booth'; minSdk 29; targetSdk 34; versionCode 4; versionName '1.3' }
+    defaultConfig { applicationId 'com.magnusflow.booth'; minSdk 29; targetSdk 34; versionCode 5; versionName '2.0'
+        // booth.key is private and never committed. Its fingerprint is in site/magnus-booth/magnus-booth.php
+        def key = rootProject.file('booth.key'); def site = project.findProperty('site') ?: 'https://tremendous-sandwich-queen.wpcomstaging.com'
+        buildConfigField 'String', 'BOOTH_KEY', "\"${key.exists() ? key.text.trim() : ''}\""; buildConfigField 'String', 'SITE', "\"${site}\"" }
+    buildFeatures { buildConfig true }
     sourceSets { main { assets.srcDirs = ['../../web'] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     androidResources { noCompress 'mp4', 'aac' }
@@ -13,5 +17,4 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
-    testImplementation('com.klinkerapps:android-smsmms:5.2.6') { transitive = false }   // Android's own MMS parser, used only to check our messages
 }

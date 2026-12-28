@@ -35,6 +35,8 @@ class GoProLink {
     private void check(int s) throws IOException { if (s != session) throw new CancellationException(); }
 
     void connect() { start(null, null); }
+    /** Let go of the camera, which lets the tablet go back to its normal Wi-Fi. */
+    void leave() { session++; drop(); say("off", "GoPro disconnected. Tap Connect when you are ready to film"); }
     void join(String ssid, String pass) { start(ssid, pass); }
     private void start(String ssid, String pass) {
         int s = ++session; drop();
