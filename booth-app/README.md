@@ -23,7 +23,7 @@ Copies also go to the tablet's gallery in Movies/Magnus Flow. **Recent reels** c
 Each link has a random 12-character code and search engines are told not to list it. Anyone with the link can watch. Reels stay online in `wp-content/uploads/magnus-reels` until someone deletes them there.
 
 ## Change things
-- Video style and timing: `web/timeline.js`. Effects: `web/reel.js`. Music: `tools/make_beat.py` (original, no licensing needed). Frames: `web/img/frame*.png`; any 9:16 PNG with a see-through middle works.
+- Video style and timing: `web/timeline.js`. Effects: `web/reel.js`. Music: `tools/make_beat.py` (original, no licensing needed). Logo overlays: `tools/make_overlays.cjs`. Full borders: `web/img/frame*.png`; any 9:16 PNG with a see-through middle works.
 - Guest page: `site/magnus-booth/page.php`.
 - Site address: `-Psite=https://...` when building.
 - Upload key: `android/booth.key` (random text, never committed). Put its SHA-256 in `site/magnus-booth/magnus-booth.php`. A new key needs both a new app build and an updated add-on.

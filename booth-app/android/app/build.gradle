@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '8.10.1' }
 android {
     namespace 'com.magnusflow.booth'
     compileSdk 35
-    defaultConfig { applicationId 'com.magnusflow.booth'; minSdk 29; targetSdk 34; versionCode 5; versionName '2.0'
+    defaultConfig { applicationId 'com.magnusflow.booth'; minSdk 29; targetSdk 34; versionCode 6; versionName '2.1'
         // booth.key is private and never committed. Its fingerprint is in site/magnus-booth/magnus-booth.php
         def key = rootProject.file('booth.key'); def site = project.findProperty('site') ?: 'https://esjayent.com'
         buildConfigField 'String', 'BOOTH_KEY', "\"${key.exists() ? key.text.trim() : ''}\""; buildConfigField 'String', 'SITE', "\"${site}\"" }

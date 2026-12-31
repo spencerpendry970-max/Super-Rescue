@@ -1,33 +1,36 @@
-"""Original 5.0 s, 120 BPM backing beat, cut to match timeline.js. Usage: make_beat.py out.aac (needs numpy + ffmpeg)"""
+"""Original 5.0 s backing track, shaped to match timeline.js: soft swell in, open slow section, gentle lift, resolved ending.
+Usage: make_beat.py out.aac (needs numpy + ffmpeg)"""
 import sys, subprocess, numpy as np
-R=44100; N=int(5.0*R); L=np.zeros(N+R*2); rng=np.random.default_rng(7)
-def add(t,s,g=1.):
-    i=int(t*R); n=min(len(s),len(L)-i); L[i:i+n]+=s[:n]*g
+R=44100; N=int(5.0*R); rng=np.random.default_rng(3); L=np.zeros((N+3*R,2))
 def T(d): return np.arange(int(d*R))/R
-def kick(d=.35): t=T(d); return np.sin(2*np.pi*(48*t+95*(1-np.exp(-t*28))/28))*np.exp(-t*9)
-def clap(): t=T(.22); return np.diff(rng.normal(size=len(t)+1))*np.exp(-t*24)*.5
-def hat(d=.05): t=T(d); return np.diff(rng.normal(size=len(t)+1))*np.exp(-t*80)*.35
-def lp(x,fc):                       # one-pole low pass, time-varying cutoff
-    a=1-np.exp(-2*np.pi*np.broadcast_to(fc,x.shape)/R); y=np.empty_like(x); s=0.
-    for i in range(len(x)): s+=a[i]*(x[i]-s); y[i]=s
-    return y
-def saw(f,d): t=T(d); return sum(2*((f*k*t+p)%1)-1 for k,p in ((1,0),(1.007,.3),(.994,.6)))/3
-def pluck(f,d=.22): t=T(d); return (np.sin(2*np.pi*f*t)+.4*np.sin(4*np.pi*f*t)+.2*np.sin(6*np.pi*f*t))*np.exp(-t*13)
-A=55.; st=lambda n:A*2**(n/12)
-def beat(t,notes):                  # one half-time or 4/4 beat of arp
-    for i,n in enumerate(notes): add(t+i*.125,pluck(st(n+36)),.20)
-for b in (0,.5): add(b,kick(),.9); beat(b,(0,7,12,15))
-for i in range(8): add(i*.125,hat(),.5)
-t=T(1.0); add(0,lp(rng.normal(size=len(t)),200+7000*t**2)*t**2,.55)           # riser
-t=T(2.0); w=lp(saw(st(0),2.0),250+1500*(.5+.5*np.sin(2*np.pi*3*t-1.5))**2); add(1.0,w*np.minimum(1,(2-t)*20),.75)
-add(1.0,np.sin(2*np.pi*41*T(1.2))*np.exp(-T(1.2)*2.5),.9); add(1.0,kick(.5),1.1); add(2.0,clap(),1.2); add(2.0,kick(),.8)
-for i,n in enumerate((15,12,7,12,19,15,12,7)): add(1.0+i*.25,pluck(st(n+36),.5),.16)
-for i in range(8): add(3.0+i*.0625,clap(),.35+.08*i)                             # rewind roll
-t=T(.5); add(3.0,np.sin(2*np.pi*(900*t-800*t**2))*.5*(1-t*2),.35)
-for b in (3.5,4.0): add(b,kick(),1.05); add(b+.25,clap(),.6); beat(b,(0,12,7,15)); add(b,lp(saw(st(3 if b==4 else 0),.5),np.full(int(.5*R),900.)),.6)
-for i in range(8): add(3.5+i*.125,hat(),.6)
-add(4.5,kick(.5),1.2); add(4.5,clap(),.8)
-for n in (0,7,12,15,19): add(4.5,pluck(st(n+24),.5)*1.0,.22)
-x=np.tanh(L[:N]*1.15); x[-1500:]*=np.linspace(1,0,1500); x*=.89/abs(x).max()
-dl=int(.011*R); r=np.concatenate([np.zeros(dl),x[:-dl]]); st2=np.stack([x*.88+r*.12,x*.88-r*.12+r*.06],1)
-subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(R),'-ac','2','-i','-','-c:a','aac','-b:a','96k','-f','adts',sys.argv[1]],input=st2.astype('<f4').tobytes(),check=True)
+def add(t,s,g=1.,pan=0.):
+    i=int(t*R); s=s[:len(L)-i]; L[i:i+len(s),0]+=s*g*(1-pan)**.5; L[i:i+len(s),1]+=s*g*(1+pan)**.5
+def f(n): return 55*2**(n/12)
+def air(x,fc):                      # smooth low pass in the frequency domain
+    X=np.fft.rfft(x); w=np.fft.rfftfreq(len(x),1/R); return np.fft.irfft(X/(1+(w/fc)**4),len(x))
+def pad(notes,d,a,r,g,bright):      # warm chord: a few slightly detuned soft saws per note, spread left to right
+    t=T(d); e=np.minimum(1,t/a)*np.minimum(1,(d-t)/r); e=e*e*(3-2*e)
+    for j,n in enumerate(notes):
+        for pan,det in ((-.6,-.0022),(.6,.0025),(0,0)):
+            p=f(n)*(1+det)*t+rng.random(); s=sum(np.sin(2*np.pi*k*p)/k**1.5 for k in range(1,7)); add(pad.at,air(s,bright)*e,.42*g/len(notes),pan)
+def kick(g,t0): t=T(.42); add(t0,np.sin(2*np.pi*(46*t+62*(1-np.exp(-t*30))/30))*np.exp(-t*8.5)*np.minimum(1,t*900),g)
+def bell(n,t0,g,pan):               # soft plucked key with two quiet echoes
+    t=T(1.3); s=(np.sin(2*np.pi*f(n)*t)+.22*np.sin(4*np.pi*f(n)*t)*np.exp(-t*6))*np.exp(-t*4)*np.minimum(1,t*250)
+    for k,q in ((0,1),(.375,.35),(.75,.14)): add(t0+k,s,g*q,pan*(1 if k!=.375 else -1))
+def shaker(t0,g): t=T(.07); x=rng.normal(size=len(t)); add(t0,(x-air(x,6500))*np.exp(-t*60)*np.minimum(1,t*400),g,.25)
+# chords: A minor 9 > F major 9 > C add 9 (home)
+pad.at=0;    pad((12,19,24,26,31),1.45,.55,.35,.55,900)
+pad.at=1.25; pad((8,20,24,27,31),1.95,.25,.4,.75,1500)
+pad.at=3.0;  pad((12,19,24,26,31),1.45,.2,.35,.62,1800)
+pad.at=4.25; pad((15,22,27,29,31),1.1,.12,.7,.8,1400)
+t=T(1.25); x=rng.normal(size=len(t)); add(0,air(x,1800)*(t/1.25)**2.5*np.minimum(1,(1.25-t)*25),.5)          # breath into the slow section
+t=T(.5); x=rng.normal(size=len(t)); add(2.5,air(x,2600)*(t/.5)**2*np.minimum(1,(.5-t)*25),.4)
+for t0,n,d in ((1.25,-4,1.7),(3.0,0,1.2),(4.25,3,.75)): t=T(d); add(t0,np.sin(2*np.pi*f(n)*t)*np.minimum(1,t*60)*np.minimum(1,(d-t)*8)*np.exp(-t*.7),.42)
+for t0,g in ((1.25,.85),(3.0,.8),(3.5,.7),(4.0,.7),(4.25,.0)): kick(g,t0) if g else None
+for i in range(5): shaker(3.0+i*.25+.125,.10)
+for t0,n,p in ((.25,36,-.3),(.75,43,.3),(1.25,44,0),(1.75,39,-.35),(2.25,43,.35),(2.75,36,0),(3.0,43,.2),(3.5,48,-.3),(4.25,46,0),(4.25,39,.25)): bell(n,t0,.17,p)
+y=L[:N].copy()
+rv=np.zeros_like(y)                  # small, soft room
+for c in (0,1): t=T(1.2); h=rng.normal(size=len(t))*np.exp(-t*5.5); h=air(h,3200); h/=np.sqrt((h**2).sum()); m=N+len(h); rv[:,c]=np.fft.irfft(np.fft.rfft(y[:,c],m)*np.fft.rfft(h,m),m)[:N]
+y=np.tanh((y+.18*rv)*.8); y[:300]*=np.linspace(0,1,300)[:,None]; e=int(.35*R); y[-e:]*=np.cos(np.linspace(0,np.pi/2,e))[:,None]; y*=.72/abs(y).max()
+subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(R),'-ac','2','-i','-','-c:a','aac','-b:a','112k','-f','adts',sys.argv[1]],input=y.astype('<f4').tobytes(),check=True)

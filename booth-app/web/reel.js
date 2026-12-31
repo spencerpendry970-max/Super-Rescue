@@ -60,29 +60,31 @@ const VERT = `#version 300 es
 in vec2 p; out vec2 uv; void main(){ uv=p*.5+.5; gl_Position=vec4(p,0.,1.); }`;
 const TRAIL = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D cur, old; uniform float keep;
-void main(){ vec3 c=texture(cur,vec2(uv.x,1.-uv.y)).rgb; float l=max(c.r,max(c.g,c.b)), lo=min(c.r,min(c.g,c.b));
- vec3 lit=c*smoothstep(.80,.99,l)*(.35+.65*smoothstep(.2,.6,l-lo)); o=vec4(max(lit,texture(old,uv).rgb*keep-.004),1.); }`;
+void main(){ vec2 q=vec2(uv.x,1.-uv.y); vec3 c=textureLod(cur,q,1.5).rgb, n=textureLod(cur,q,4.).rgb; float l=max(c.r,max(c.g,c.b)), sat=(max(n.r,max(n.g,n.b))-min(n.r,min(n.g,n.b)))/max(.05,max(n.r,max(n.g,n.b)));
+ vec3 lit=mix(c,c*n/max(.05,max(n.r,max(n.g,n.b))),.6)*smoothstep(.82,.99,l)*smoothstep(.12,.4,sat);   // small colored lights leave a streak; white shirts do not
+ o=vec4(max(lit,texture(old,uv).rgb*keep-.004),1.); }`;
 const LOOK = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D cur, trail, art; uniform vec4 win; uniform float t,zoom,spin,split,trails,glow,flash,tint,scan,frameUp,aspect;
+uniform sampler2D cur, trail, art, endArt; uniform vec4 win; uniform float zoom,rush,blur,light,trails,artIn,endIn,aspect;
 vec3 at(vec2 q,float lod){ return textureLod(cur,q,lod).rgb; }
+vec3 soft(vec2 q){ if(blur<.05) return at(q,0.); vec2 r=vec2(.0028,.0016)*exp2(blur)*.5; vec3 v=at(q,blur)*2.;
+ for(int i=0;i<8;i++){ float a=float(i)*.7854+.39; v+=at(q+vec2(cos(a),sin(a))*r,blur); } return v/10.; }
 void main(){
- vec2 f=vec2(uv.x,1.-uv.y), q=(f-win.xy)/win.zw, c=q-.5; c.x*=aspect;
- c=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*c/zoom; c.x/=aspect;
- if(scan>.5) c.x+=.012*sin(q.y*90.+t*120.)*step(.6,fract(q.y*5.+t*9.));
- vec2 s=c+.5, d=c*split*4.;
- vec3 v=vec3(at(s+d,0.).r,at(s,0.).g,at(s-d,0.).b);
- vec3 blur=(at(s,3.)+at(s+vec2(.012,.008),4.)+at(s-vec2(.012,.008),5.))/3.;
- v+=blur*blur*glow; vec3 tr=texture(trail,vec2(s.x,1.-s.y)).rgb; v=max(v,mix(v,tr,.35)+tr*trails*.65*(1.-clamp(v,0.,1.)));
- float g=dot(v,vec3(.3,.59,.11)); v=mix(vec3(g),v,1.18); v=mix(v,v*v*(3.-2.*v),.35);
- vec3 neon=mix(vec3(1.,.25,.75),vec3(.2,.9,1.),.5+.5*sin(q.x*3.+q.y*2.+t*4.)); float e=smoothstep(.15,.75,length(c));
- v+=neon*tint*(.25+e)*(.35+g); if(scan>.5) v*=.88+.12*sin(q.y*500.); v=mix(v,vec3(.9,.97,1.),flash);
- vec4 a=texture(art,f); vec3 fr=a.rgb*mix(1.,frameUp,smoothstep(.35,.9,max(a.r,max(a.g,a.b))));
- o=vec4(clamp(v,0.,1.)*(1.-a.a)+min(fr,vec3(a.a)),1.);
+ vec2 f=vec2(uv.x,1.-uv.y), q=(f-win.xy)/win.zw, c=(q-.5)/zoom; vec3 v=vec3(0.);
+ float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ if(rush>.002){ for(int i=0;i<10;i++) v+=at(.5+c*(1.-rush*(float(i)+n)/10.),blur); v/=10.; } else v=soft(.5+c);
+ vec2 s=.5+c; vec3 tr=texture(trail,vec2(s.x,1.-s.y)).rgb; v+=tr*trails*(1.-clamp(v,0.,1.));
+ vec3 halo=(at(s,4.)+at(s,5.)+at(s,6.))/3.; v+=halo*halo*.16;                         // gentle glow around real lights
+ float g=dot(v,vec3(.2126,.7152,.0722)); v=mix(vec3(g),v,1.06);
+ v=mix(v,v*v*(3.-2.*v),.22); v+=vec3(-.006,.000,.010)*(1.-g)+vec3(.014,.005,-.010)*g;   // slightly cool shadows, warm highlights
+ vec2 e=vec2((q.x-.5)*aspect,q.y-.5); v*=1.-.32*smoothstep(.32,.72,length(e)); v*=light;
+ v=clamp(v,0.,1.)+(n-.5)/255.;
+ vec4 a=texture(art,f)*artIn, z=texture(endArt,(f-.5)/(.965+.035*endIn)+.5)*endIn;
+ v=v*(1.-a.a)+a.rgb; v=v*(1.-z.a)+z.rgb; o=vec4(v,1.);
 }`;
 
 class Painter {
-  constructor(w, h, art, win) {
+  constructor(w, h, art, end, win) {
     this.canvas = new OffscreenCanvas(w, h);
     const gl = this.gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('This device cannot draw the effects (no WebGL 2)');
@@ -98,8 +100,8 @@ class Painter {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const tex = min => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT], [gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
-    this.cur = tex(gl.LINEAR_MIPMAP_LINEAR); this.art = tex(gl.LINEAR_MIPMAP_LINEAR);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D);
+    this.cur = tex(gl.LINEAR_MIPMAP_LINEAR); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); this.framed = win.w < .97;
+    [this.art, this.end] = [art, end || art].map(i => { const t = tex(gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D); return t; }); this.hasEnd = !!end;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     this.tw = w >> 1; this.th = h >> 1;
     this.buf = [0, 1].map(() => { const t = tex(gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.tw, this.th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return { t, f }; });
@@ -107,10 +109,12 @@ class Painter {
   draw(bitmap, t) {
     const gl = this.gl, L = look(t), [a, b] = this.buf, bind = (u, x) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, x); };
     bind(0, this.cur); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap); gl.generateMipmap(gl.TEXTURE_2D);
-    const set = (p, o) => { for (const k in o) { const u = gl.getUniformLocation(p, k), v = o[k]; Array.isArray(v) ? gl.uniform4f(u, ...v) : ['cur', 'old', 'trail', 'art'].includes(k) ? gl.uniform1i(u, v) : gl.uniform1f(u, v); } };
-    gl.useProgram(this.trail); bind(1, a.t); gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, this.tw, this.th); set(this.trail, { cur: 0, old: 1, keep: .8 + .12 * L.trails }); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.useProgram(this.look); bind(1, b.t); bind(2, this.art); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h);
-    set(this.look, { cur: 0, trail: 1, art: 2, win: [this.win.x, this.win.y, this.win.w, this.win.h], aspect: this.win.w * this.w / (this.win.h * this.h), t, zoom: L.zoom, spin: L.spin, split: L.split, trails: L.trails, glow: L.glow, flash: L.flash, tint: L.tint, scan: L.scan, frameUp: L.frame });
+    const set = (p, o) => { for (const k in o) { const u = gl.getUniformLocation(p, k), v = o[k]; Array.isArray(v) ? gl.uniform4f(u, ...v) : ['cur', 'old', 'trail', 'art', 'endArt'].includes(k) ? gl.uniform1i(u, v) : gl.uniform1f(u, v); } };
+    gl.useProgram(this.trail); bind(1, a.t); gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, this.tw, this.th); set(this.trail, { cur: 0, old: 1, keep: .9 }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(this.look); bind(1, b.t); bind(2, this.art); bind(3, this.end); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h);
+    // a full border stays up the whole time, so it has no closing card and the picture stays clear to the end
+    const calm = this.framed || !this.hasEnd, tail = calm && t > 2.5;
+    set(this.look, { cur: 0, trail: 1, art: 2, endArt: 3, win: [this.win.x, this.win.y, this.win.w, this.win.h], aspect: this.win.w * this.w / (this.win.h * this.h), zoom: L.zoom, rush: L.rush, blur: tail ? 0 : L.blur, light: tail ? 1 : L.light, trails: L.trails, artIn: calm ? 1 : L.art, endIn: calm ? 0 : L.end });
     gl.drawArrays(gl.TRIANGLES, 0, 3); this.buf = [b, a];
   }
   close() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
@@ -143,11 +147,15 @@ async function pickCodecs(size) {
 }
 
 async function render(clip, sizes, codec, opt) {
-  const { art, audio, win, rotate, onProgress } = opt, { samples } = clip, outs = [];
+  const { art, end, audio, win, rotate, onProgress } = opt, { samples } = clip, outs = [];
   const total = samples[samples.length - 1].t + samples[samples.length - 1].d, fit = Math.min(1, total / SOURCE_SECONDS);
   const order = samples.map((s, i) => i).sort((a, b) => samples[a].t - samples[b].t), times = order.map(i => samples[i].t);
-  const nearest = t => { let lo = 0, hi = times.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; times[m] < t ? lo = m + 1 : hi = m; } return lo && t - times[lo - 1] < times[lo] - t ? lo - 1 : lo; };
-  const want = Array.from({ length: FRAMES }, (_, k) => nearest(sourceTime(k / FPS) * fit)), uses = new Map(); want.forEach(i => uses.set(i, (uses.get(i) || 0) + 1));
+  // Each reel frame blends every camera frame that passes while it is on screen, like a real shutter. That is what makes the fast parts smooth.
+  const want = Array.from({ length: FRAMES }, (_, k) => {
+    const a = sourceTime(k / FPS) * fit, b = Math.max(a + 1e-4, sourceTime((k + 1) / FPS) * fit), list = [];
+    for (let i = 0; i < times.length && times[i] < b; i++) { const e = i + 1 < times.length ? times[i + 1] : Infinity, w = Math.min(b, e) - Math.max(a, times[i]); if (w > (b - a) * .08) list.push([i, w]); }
+    return list.length ? list : [[times.length - 1, 1]];
+  }), uses = new Map(); for (const l of want) for (const [i] of l) uses.set(i, (uses.get(i) || 0) + 1);
   const pics = new Map(), W = sizes[0].w, H = sizes[0].h, bw = Math.round(win.w * W), bh = Math.round(win.h * H), turn = (clip.turn + rotate) % 360;
   const grab = new OffscreenCanvas(bw, bh), gx = grab.getContext('2d'); let failure, reached = 0, fed = false;
   const byStamp = new Map(times.map((t, i) => [Math.round(t * 1e6), i]));
@@ -164,36 +172,38 @@ async function render(clip, sizes, codec, opt) {
       } catch (e) { failure = e; } finally { f.close(); }
     },
   });
-  const paint = new Painter(W, H, art, win);
+  const paint = new Painter(W, H, art, end, win), blend = new OffscreenCanvas(bw, bh), bx = blend.getContext('2d', { alpha: false });
   try {
     if (!(await VideoDecoder.isConfigSupported(clip.config).catch(() => ({}))).supported) throw new Error('This device cannot play that video type (' + clip.config.codec + ')');
     dec.configure(clip.config);
     for (const s of sizes) outs.push(new Output(s, codec, audio));
-    const small = sizes[1] && new OffscreenCanvas(sizes[1].w, sizes[1].h), sx = small?.getContext('2d');
-    const last = Math.max(...want), stop = times[last] + .3;
+    const last = Math.max(...uses.keys()), stop = times[last] + .3;
     const feeder = (async () => {
       for (const s of samples) {
         if (s.t > stop) break;
         // stay just ahead of the reel so a tablet never has to hold the whole clip in memory
-        while (!failure && (dec.decodeQueueSize > 12 || s.t > reached + .8)) await tick();
+        while (!failure && (dec.decodeQueueSize > 12 || s.t > reached + .35)) await tick();
         if (failure) return;
         dec.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(s.t * 1e6), duration: Math.round(s.d * 1e6), data: s.data }));
       }
       await dec.flush();
     })().catch(e => { failure ||= e; }).finally(() => { fed = true; });
     for (let k = 0; k < FRAMES; k++) {
-      const i = want[k]; reached = Math.max(reached, times[i]); let waited = performance.now();
+      let sum = 0;
+      for (const [i, w] of want[k]) {
+      reached = Math.max(reached, times[i]); let waited = performance.now();
       while (!pics.has(i)) {
         if (failure) throw failure;
         if (fed && !pics.has(i)) { const near = [...pics.keys()].sort((a, b) => Math.abs(a - i) - Math.abs(b - i))[0]; if (near === undefined) throw new Error('No pictures came out of that video'); pics.set(i, await createImageBitmap(pics.get(near))); break; }
         if (performance.now() - waited > 15000) throw new Error('The video decoder stopped responding');
         await tick();
       }
-      paint.draw(pics.get(i), k / FPS); outs[0].add(paint.canvas, k);
-      if (small) { sx.drawImage(paint.canvas, 0, 0, small.width, small.height); outs[1].add(small, k); }
-      const n = uses.get(i) - 1; uses.set(i, n); if (!n) { pics.get(i).close(); }
+      sum += w; bx.globalAlpha = w / sum; bx.drawImage(pics.get(i), 0, 0);
+      const n = uses.get(i) - 1; uses.set(i, n); if (!n) pics.get(i).close();
+      }
+      paint.draw(blend, k / FPS); outs[0].add(paint.canvas, k);
       onProgress?.((k + 1) / FRAMES);
-      waited = performance.now();
+      const waited = performance.now();
       while (outs.some(o => o.enc.encodeQueueSize > 6)) { if (outs.some(o => o.error)) throw outs.find(o => o.error).error; if (performance.now() - waited > 15000) throw new Error('The video encoder stopped responding'); await tick(); }
       if (k % 5 === 4) await tick();
     }
@@ -202,11 +212,11 @@ async function render(clip, sizes, codec, opt) {
   } catch (e) { failure = e; outs.forEach(o => o.cancel()); throw e; } finally { for (const p of pics.values()) p.close(); if (dec.state !== 'closed') dec.close(); paint.close(); }
 }
 
-export async function makeReel(buffer, { art, beat, rotate = 0, onProgress }) {
+export async function makeReel(buffer, { art, end, beat, rotate = 0, onProgress }) {
   if (!('VideoEncoder' in self)) throw new Error('Update "Android System WebView" in the Play Store, then try again');
   const clip = await demux(buffer), audio = parseAac(beat), win = opening(art); let error;
   for (const codec of await pickCodecs(FULL)) {
-    try { const [full] = await render(clip, [FULL], codec, { art, audio, win, rotate, onProgress }); return { full, codec }; }
+    try { const [full] = await render(clip, [FULL], codec, { art, end, audio, win, rotate, onProgress }); return { full, codec }; }
     catch (e) { error = e; console.warn('Reel attempt failed', codec, e); }
   }
   throw error || new Error('This device cannot make MP4 videos');

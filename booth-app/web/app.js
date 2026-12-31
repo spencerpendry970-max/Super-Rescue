@@ -5,7 +5,8 @@ import qrcode from './vendor/qrcode.mjs';
 
 const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms));
 const store = { get: (k, d) => { try { return JSON.parse(localStorage[k]); } catch { return d; } }, set: (k, v) => { localStorage[k] = JSON.stringify(v); } };
-const cfg = { rotate: '0', frame: 'frame-nye', secs: '3', ...store.get('cfg', {}) };
+const cfg = { rotate: '0', frame: 'clean-nye', secs: '3', ...store.get('cfg', {}) };
+if (cfg.v !== 2) { cfg.v = 2; cfg.frame = 'clean-nye'; store.set('cfg', cfg); }      // version 2.1 brought the clean look
 let recent = store.get('recent', []), cam = { state: 'off', msg: 'GoPro not connected' }, job = null, shown = null, recWait;
 
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; if (id !== 'send') $('play').pause(); }
@@ -63,8 +64,9 @@ const arc = f => { $('arc').style.strokeDashoffset = 566 * (1 - Math.min(1, f));
 async function process(me, load) {
   try {
     say('Adding the magic', .42);
-    const [buf, art, beat] = await Promise.all([load(), fetch(`img/${cfg.frame}.png`).then(r => r.blob()).then(createImageBitmap), fetch('media/beat.aac').then(r => r.arrayBuffer())]);
-    const reel = await makeReel(buf, { art, beat, rotate: +cfg.rotate, onProgress: p => { if (job === me) say('Adding the magic', .42 + p * .55); } });
+    const pic = n => fetch(`img/${n}.png`).then(r => r.blob()).then(createImageBitmap), clean = cfg.frame.startsWith('clean');
+    const [buf, art, end, beat] = await Promise.all([load(), pic(cfg.frame), clean ? pic(cfg.frame + '-end') : null, fetch('media/beat.aac').then(r => r.arrayBuffer())]);
+    const reel = await makeReel(buf, { art, end, beat, rotate: +cfg.rotate, onProgress: p => { if (job === me) say('Adding the magic', .42 + p * .55); } });
     await native.save(me.id, 'full', reel.full);
     me.busy = false; me.done = true;
     remember({ id: me.id, at: Date.now(), status: 'Saved', code: me.code }); if (me.replaces) forget(me.replaces);
